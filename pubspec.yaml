@@ -1,0 +1,43 @@
+name: campus_portal_admin
+description: Campus Portal Admin and Faculty App.
+publish_to: 'none' 
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # The following adds the Cupertino Icons font to your application.
+  # Use with the CupertinoIcons class for iOS style icons.
+  cupertino_icons: ^1.0.2
+  
+  # Required for the Profile/ID Card upload feature we added
+  image_picker: ^1.0.4
+  supabase_flutter: ^2.3.0
+  provider: ^6.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  # -----------------------------------------------------------
+  # CRITICAL FIX: This line enables the Icons on Web/Android/iOS
+  # -----------------------------------------------------------
+  uses-material-design: true
+
+  # Assets configuration
+  # Make sure you have created a folder named 'assets' and a subfolder 'images'
+  # at your project root.
+  assets:
+    - assets/images/
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/cp_admin.png"
