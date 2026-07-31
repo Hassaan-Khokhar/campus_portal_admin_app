@@ -45,6 +45,11 @@ class AdminVerificationProvider extends ChangeNotifier {
           .update({'status': 'approved'})
           .eq('reg_id', regId);
 
+      final safeRegId = regId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+      try {
+        await _supabase.storage.from('id_cards').remove(['$safeRegId.jpg']);
+      } catch (e) { print("Error removing ID card on approve: $e"); }
+
       _requests.removeWhere((item) => item['reg_id'] == regId);
       notifyListeners();
       
@@ -57,6 +62,11 @@ class AdminVerificationProvider extends ChangeNotifier {
   // --- 3. REJECT STUDENT (SIMPLIFIED) ---
   Future<void> rejectStudent(String regId) async {
     try {
+      final safeRegId = regId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+      try {
+        await _supabase.storage.from('id_cards').remove(['$safeRegId.jpg']);
+      } catch (e) { print("Error removing ID card on reject: $e"); }
+
       // CLEAN DELETE: The DB Trigger handles Auth & Storage deletion
       await _supabase
           .from('students')

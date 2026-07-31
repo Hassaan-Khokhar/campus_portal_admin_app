@@ -16,6 +16,7 @@ dependencies:
   
   # Required for the Profile/ID Card upload feature we added
   image_picker: ^1.0.4
+  image_cropper: ^12.2.1
   supabase_flutter: ^2.3.0
   provider: ^6.0.0
 

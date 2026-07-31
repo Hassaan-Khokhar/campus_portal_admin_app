@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/student_model.dart';
 import '../student_db_page.dart';
+import '../supabaseconfig.dart';
+import 'admin_provider.dart'; // For MockStorage if needed, or we just copy MockStorageStudent
 
 class AdminStudentProvider extends ChangeNotifier {
   final _supabase = Supabase.instance.client;
@@ -35,16 +37,44 @@ class AdminStudentProvider extends ChangeNotifier {
   // --- ADD STUDENT ---
   Future<bool> addStudent(Student student) async {
     try {
-      _students.insert(0, student);
-      notifyListeners();
+      final tempClient = SupabaseClient(
+        SupabaseConfig.url,
+        SupabaseConfig.annonKey,
+        authOptions: AuthClientOptions(
+          authFlowType: AuthFlowType.pkce,
+          pkceAsyncStorage: MockStorageStudent(), 
+        ),
+      );
 
-      await _supabase.from('students').insert(student.toMapAndDropUid());
-      await fetchStudents(); 
+      final authResponse = await tempClient.auth.signUp(
+        email: student.email,
+        password: student.id, // Default password is Reg ID
+        data: {
+          'role': 'student',
+          'full_name': student.name
+        },
+      );
+
+      if (authResponse.user == null) throw "Email already taken or sign up failed.";
+
+      final String newAuthId = authResponse.user!.id;
+
+      final dataToInsert = student.toMapAndDropUid();
+      dataToInsert['id'] = newAuthId;
+      dataToInsert['status'] = 'approved';
+
+      await _supabase.from('students').insert(dataToInsert);
+      
+      try {
+        await _supabase.auth.resetPasswordForEmail(student.email);
+      } catch (e) {
+        debugPrint("Notice: Password reset email not sent (requires config). Default password is Reg ID.");
+      }
+
+      await fetchStudents();
       return true;
     } catch (e) {
       debugPrint("Error adding student: $e");
-      _students.remove(student);
-      notifyListeners();
       return false;
     }
   }
@@ -75,14 +105,24 @@ class AdminStudentProvider extends ChangeNotifier {
     }
   }
 
-  // --- DELETE STUDENT (ROBUST MANUAL CLEANUP) ---
-// --- DELETE STUDENT (FIXED) ---
-  // ... inside AdminStudentProvider ...
-
   Future<bool> deleteStudent(String regId) async {
-    // ... (Optimistic UI and Storage cleanup code stays here) ...
-
     try {
+      final student = _students.firstWhere((s) => s.id == regId);
+      final authId = student.uid;
+      final safeRegId = regId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+
+      // Delete ID Card
+      try {
+        await _supabase.storage.from('id_cards').remove(['$safeRegId.jpg']);
+      } catch (e) { debugPrint("Could not delete ID card: $e"); }
+
+      // Delete PFP
+      if (authId != null) {
+        try {
+          await _supabase.storage.from('student_pfp').remove(['$authId.jpg']);
+        } catch (e) { debugPrint("Could not delete PFP: $e"); }
+      }
+
       // 3. TRIGGER DB DELETE
       // This calls the SQL function we just updated.
       // It deletes the Student, and the NEW TRIGGER deletes the User.
@@ -90,10 +130,11 @@ class AdminStudentProvider extends ChangeNotifier {
         'target_reg_id': regId
       });
       
+      _students.removeWhere((s) => s.id == regId);
+      notifyListeners();
       return true;
     } catch (e) {
       debugPrint("Error deleting student: $e");
-      // ... (Revert logic) ...
       return false;
     }
   }
@@ -126,4 +167,13 @@ class AdminStudentProvider extends ChangeNotifier {
       debugPrint("Cleanup Check: Folder '$prefix' was empty or not found. ($e)");
     }
   }
+}
+
+class MockStorageStudent extends GotrueAsyncStorage {
+  @override
+  Future<String?> getItem({required String key}) async => null;
+  @override
+  Future<void> setItem({required String key, required String value}) async {}
+  @override
+  Future<void> removeItem({required String key}) async {}
 }

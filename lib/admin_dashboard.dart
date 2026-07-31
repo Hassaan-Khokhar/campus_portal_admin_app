@@ -1,6 +1,8 @@
 import 'package:campus_portal_admin/manage_admin_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'providers/admin_provider.dart';
 import 'admin_login_page.dart';
 import 'lost_found_manger.dart';
@@ -41,6 +43,160 @@ class _AdminDashboardState extends State<AdminDashboard> {
         (route) => false,
       );
     }
+  }
+
+  // --- PHOTO UPLOAD LOGIC ---
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    final XFile? image = await _picker.pickImage(source: source);
+    if (image != null && mounted) {
+      CroppedFile? croppedFile = await ImageCropper().cropImage(
+        sourcePath: image.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        compressQuality: 70,
+        maxWidth: 512,
+        maxHeight: 512,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Adjust Profile Photo',
+            toolbarColor: Colors.white,
+            toolbarWidgetColor: Colors.black87,
+            backgroundColor: const Color(0xFFF5F7FA),
+            activeControlsWidgetColor: _adminColor,
+            cropFrameColor: _adminColor,
+            cropGridColor: Colors.transparent,
+            cropFrameStrokeWidth: 4,
+            dimmedLayerColor: Colors.black.withOpacity(0.7),
+            statusBarLight: true,
+            navBarLight: true,
+            initAspectRatio: CropAspectRatioPreset.square,
+            lockAspectRatio: true,
+            hideBottomControls: false,
+            cropStyle: CropStyle.circle,
+          ),
+          IOSUiSettings(
+            title: 'Adjust Profile Photo',
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+            doneButtonTitle: 'Done',
+            cancelButtonTitle: 'Cancel',
+            cropStyle: CropStyle.circle,
+          ),
+          WebUiSettings(
+            context: context,
+            presentStyle: WebPresentStyle.dialog,
+          ),
+        ],
+      );
+
+      if (croppedFile != null && mounted) {
+        await Provider.of<AdminProvider>(context, listen: false)
+            .uploadProfilePicture(XFile(croppedFile.path), context);
+      }
+    }
+  }
+
+  void _showPhotoSourceSheet(BuildContext context) {
+    final bool isLaptop = MediaQuery.of(context).size.width > 600;
+
+    if (isLaptop) {
+      _pickAndUpload(ImageSource.gallery);
+    } else {
+      showModalBottomSheet(
+        context: context,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
+                const SizedBox(height: 16),
+                const Text("Choose Source", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle), child: const Icon(Icons.photo_library, color: Colors.blue)),
+                  title: const Text('Gallery'),
+                  onTap: () { Navigator.pop(ctx); _pickAndUpload(ImageSource.gallery); },
+                ),
+                ListTile(
+                  leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), shape: BoxShape.circle), child: const Icon(Icons.camera_alt, color: Colors.green)),
+                  title: const Text('Camera'),
+                  onTap: () { Navigator.pop(ctx); _pickAndUpload(ImageSource.camera); },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _confirmDeletePhoto(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Remove Photo"),
+        content: const Text("Are you sure you want to remove your profile photo?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text("Cancel", style: TextStyle(color: Colors.grey[600]))),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              if (Navigator.canPop(context)) Navigator.pop(context);
+              Provider.of<AdminProvider>(context, listen: false).deleteProfilePicture(context);
+            },
+            child: const Text("Remove", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showProfileOptionsSheet(BuildContext context, String? currentPfpUrl) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _adminColor, width: 2)),
+                child: CircleAvatar(
+                  radius: 50,
+                  backgroundColor: Colors.white,
+                  backgroundImage: currentPfpUrl != null ? NetworkImage(currentPfpUrl) : null,
+                  child: currentPfpUrl == null ? Icon(Icons.admin_panel_settings, size: 50, color: _adminColor) : null,
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text("Profile Photo", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle), child: const Icon(Icons.edit, color: Colors.blue)),
+                title: const Text("Update Profile Photo"),
+                onTap: () { Navigator.pop(sheetContext); _showPhotoSourceSheet(context); },
+              ),
+              if (currentPfpUrl != null)
+                ListTile(
+                  leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle), child: const Icon(Icons.delete, color: Colors.red)),
+                  title: const Text("Delete Profile Photo"),
+                  onTap: () => _confirmDeletePhoto(context),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -159,10 +315,30 @@ class _AdminDashboardState extends State<AdminDashboard> {
             decoration: BoxDecoration(color: _adminColor),
             accountName: Text(admin.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
             accountEmail: Text(admin.email, style: const TextStyle(color: Colors.white70)),
-            currentAccountPicture: CircleAvatar(
-              backgroundColor: Colors.white,
-              backgroundImage: admin.pfpUrl != null ? NetworkImage(admin.pfpUrl!) : null,
-              child: admin.pfpUrl == null ? Icon(Icons.admin_panel_settings, size: 40, color: _adminColor) : null,
+            currentAccountPicture: GestureDetector(
+              onTap: () {
+                Navigator.pop(context);
+                _showProfileOptionsSheet(context, admin.pfpUrl);
+              },
+              child: Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 40,
+                    backgroundColor: Colors.white,
+                    backgroundImage: admin.pfpUrl != null ? NetworkImage(admin.pfpUrl!) : null,
+                    child: admin.pfpUrl == null ? Icon(Icons.admin_panel_settings, size: 40, color: _adminColor) : null,
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: Icon(Icons.camera_alt, size: 14, color: _adminColor),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           ListTile(
@@ -237,14 +413,30 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withOpacity(0.5), width: 2)),
-            child: CircleAvatar(
-              radius: 30,
-              backgroundColor: Colors.white,
-              backgroundImage: admin.pfpUrl != null ? NetworkImage(admin.pfpUrl!) : null,
-              child: admin.pfpUrl == null ? Icon(Icons.admin_panel_settings, size: 35, color: _adminColor) : null,
+          GestureDetector(
+            onTap: () => _showProfileOptionsSheet(context, admin.pfpUrl),
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withOpacity(0.5), width: 2)),
+              child: Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Colors.white,
+                    backgroundImage: admin.pfpUrl != null ? NetworkImage(admin.pfpUrl!) : null,
+                    child: admin.pfpUrl == null ? Icon(Icons.admin_panel_settings, size: 35, color: _adminColor) : null,
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: _secondaryColor, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
+                      child: const Icon(Icons.edit, size: 10, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 20),

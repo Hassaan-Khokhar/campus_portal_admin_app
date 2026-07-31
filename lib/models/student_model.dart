@@ -6,7 +6,8 @@ class Student {
   final String name;
   final String dept;
   final String email;
-  final String image;
+  final String? pfpUrl; // Added PFP URL
+  final String idCardUrl; // Renamed from image
 
   Student({
     this.uid,
@@ -14,7 +15,8 @@ class Student {
     required this.name,
     required this.dept,
     required this.email,
-    required this.image,
+    this.pfpUrl,
+    required this.idCardUrl,
   });
 
   // Map from DB
@@ -25,7 +27,8 @@ class Student {
       name: map['full_name'] ?? 'Unknown',
       dept: map['department'] ?? '',
       email: map['email'] ?? '',
-      image: map['id_card_url'] ?? "assets/images/placeholder_profile.png",
+      pfpUrl: map['pfp_url'], // Map PFP
+      idCardUrl: map['id_card_url'] ?? "assets/images/placeholder_profile.png",
     );
   }
 
@@ -36,7 +39,8 @@ class Student {
       'full_name': name,
       'department': dept,
       'email': email,
-      'id_card_url': image,
+      'pfp_url': pfpUrl,
+      'id_card_url': idCardUrl,
     };
   }
 }

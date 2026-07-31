@@ -252,15 +252,12 @@ class _StudentDBPageState extends State<StudentDBPage> {
             // Profile Image
             CircleAvatar(
               radius: 30,
-              backgroundColor: Colors.blue.shade50,
-              // Use Network Image if available, else Asset Placeholder
-              backgroundImage: student.image.startsWith('http')
-                  ? NetworkImage(student.image) as ImageProvider
-                  : AssetImage(student.image),
+              backgroundColor: Colors.grey[200],
+              backgroundImage: student.pfpUrl != null && student.pfpUrl!.startsWith('http')
+                  ? NetworkImage(student.pfpUrl!) as ImageProvider
+                  : const AssetImage("assets/images/placeholder_profile.png"),
               onBackgroundImageError: (_, __) {},
-              child: student.image.startsWith('http')
-                  ? null
-                  : const Icon(Icons.school, color: Colors.blue),
+              child: student.pfpUrl != null && student.pfpUrl!.startsWith('http') ? null : const Icon(Icons.person, color: Colors.grey),
             ),
             const SizedBox(width: 16),
 
@@ -431,12 +428,12 @@ class _StudentDBPageState extends State<StudentDBPage> {
                             provider.updateStudent(
                                 Student(
                                   uid: student!.uid,
-                                  id: idController
-                                      .text, // New ID from Text Field
+                                  id: idController.text,
                                   name: nameController.text,
                                   dept: selectedDept,
                                   email: emailController.text,
-                                  image: student.image,
+                                  pfpUrl: student!.pfpUrl,
+                                  idCardUrl: student.idCardUrl,
                                 ),
                                 originalRegId // Used to find the correct row
                                 );
@@ -446,7 +443,7 @@ class _StudentDBPageState extends State<StudentDBPage> {
                               name: nameController.text,
                               dept: selectedDept,
                               email: emailController.text,
-                              image: "assets/images/placeholder_profile.png",
+                              idCardUrl: "assets/images/placeholder_profile.png",
                             ));
                           }
 

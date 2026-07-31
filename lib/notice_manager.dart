@@ -161,7 +161,20 @@ class _NoticeManagerPageState extends State<NoticeManagerPage>
           _showNoticeForm(context, notice: notice);
           return false;
         } else {
-          return true; 
+          return await showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text("Delete Notice?"),
+              content: const Text("This action cannot be undone."),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text("Delete", style: TextStyle(color: Colors.red)),
+                ),
+              ],
+            ),
+          );
         }
       },
       onDismissed: (direction) {

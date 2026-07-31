@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
 import 'models/faculty_model.dart';
+import 'providers/admin_faculty_provider.dart';
 
 class FacultyDBPage extends StatefulWidget {
   const FacultyDBPage({super.key});
@@ -13,47 +14,7 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
   // Admin Theme
   final Color _adminColor = const Color(0xFF5E35B1);
 
-  // Mock Data
-  final List<FacultyMember> _allFaculty = [
-    FacultyMember(
-        id: "FAC-001",
-        name: "Dr. Sarah Ahmed",
-        designation: "Associate Professor",
-        dept: "Computer Science",
-        email: "sarah.ahmed@uni.edu",
-        image: "assets/images/faculty_1.png"),
-    FacultyMember(
-        id: "FAC-002",
-        name: "Mr. Bilal Khan",
-        designation: "Lecturer",
-        dept: "Computer Science",
-        email: "bilal.k@uni.edu",
-        image: "assets/images/faculty_2.png"),
-    FacultyMember(
-        id: "FAC-003",
-        name: "Engr. Ayesha Ali",
-        designation: "Assistant Professor",
-        dept: "Electrical Engg",
-        email: "ayesha.ali@uni.edu",
-        image: "assets/images/faculty_3.png"),
-    FacultyMember(
-        id: "FAC-004",
-        name: "Dr. John Doe",
-        designation: "Head of Department",
-        dept: "Mechanical Engg",
-        email: "j.doe@uni.edu",
-        image: "assets/images/faculty_4.png"),
-    FacultyMember(
-        id: "FAC-005",
-        name: "Ms. Fatima Noor",
-        designation: "Lecturer",
-        dept: "Management Sciences",
-        email: "fatima.noor@uni.edu",
-        image: "assets/images/faculty_5.png"),
-  ];
-
   // State for filtering
-  List<FacultyMember> _filteredFaculty = [];
   String _searchQuery = "";
   String _selectedDept = "All";
 
@@ -61,8 +22,8 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
     'All',
     'Computer Science',
     'Civil Engineering',
-    'Mechanical Engg',
-    'Electrical Engg',
+    'Mechanical Engineering',
+    'Electrical Engineering',
     'Management Sciences',
     'Humanities',
   ];
@@ -70,17 +31,8 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
   @override
   void initState() {
     super.initState();
-    _filteredFaculty = _allFaculty;
-  }
-
-  void _filterList() {
-    setState(() {
-      _filteredFaculty = _allFaculty.where((faculty) {
-        final matchesSearch = faculty.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-            faculty.id.toLowerCase().contains(_searchQuery.toLowerCase());
-        final matchesDept = _selectedDept == 'All' || faculty.dept == _selectedDept;
-        return matchesSearch && matchesDept;
-      }).toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<AdminFacultyProvider>(context, listen: false).fetchFaculty();
     });
   }
 
@@ -109,87 +61,96 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // --- 1. Search & Filter Section ---
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.white,
-            child: Column(
-              children: [
-                // Search Bar
-                TextField(
-                  onChanged: (value) {
-                    _searchQuery = value;
-                    _filterList();
-                  },
-                  decoration: InputDecoration(
-                    hintText: "Search by Name or ID...",
-                    prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                    filled: true,
-                    fillColor: Colors.grey[100],
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+      body: Consumer<AdminFacultyProvider>(builder: (context, provider, child) {
+        final filteredFaculty = provider.facultyList.where((faculty) {
+          final matchesSearch = faculty.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              faculty.id.toLowerCase().contains(_searchQuery.toLowerCase());
+          final matchesDept = _selectedDept == 'All' || faculty.dept == _selectedDept;
+          return matchesSearch && matchesDept;
+        }).toList();
+
+        return Column(
+          children: [
+            // --- 1. Search & Filter Section ---
+            Container(
+              padding: const EdgeInsets.all(16),
+              color: Colors.white,
+              child: Column(
+                children: [
+                  // Search Bar
+                  TextField(
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value);
+                    },
+                    decoration: InputDecoration(
+                      hintText: "Search by Name or ID...",
+                      prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                      filled: true,
+                      fillColor: Colors.grey[100],
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
                   ),
-                ),
-                const SizedBox(height: 12),
-                // Department Filter Chips
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _departments.map((dept) {
-                      final isSelected = _selectedDept == dept;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8.0),
-                        child: ChoiceChip(
-                          label: Text(dept),
-                          selected: isSelected,
-                          selectedColor: _adminColor.withOpacity(0.1),
-                          backgroundColor: Colors.white,
-                          labelStyle: TextStyle(
-                            color: isSelected ? _adminColor : Colors.grey[600],
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected ? _adminColor : Colors.grey.shade300,
+                  const SizedBox(height: 12),
+                  // Department Filter Chips
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _departments.map((dept) {
+                        final isSelected = _selectedDept == dept;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: ChoiceChip(
+                            label: Text(dept),
+                            selected: isSelected,
+                            selectedColor: _adminColor.withOpacity(0.1),
+                            backgroundColor: Colors.white,
+                            labelStyle: TextStyle(
+                              color: isSelected ? _adminColor : Colors.grey[600],
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                             ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: BorderSide(
+                                color: isSelected ? _adminColor : Colors.grey.shade300,
+                              ),
+                            ),
+                            onSelected: (selected) {
+                              setState(() => _selectedDept = dept);
+                            },
                           ),
-                          onSelected: (selected) {
-                            setState(() => _selectedDept = dept);
-                            _filterList();
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // --- 2. Faculty List ---
+            Expanded(
+              child: provider.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filteredFaculty.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filteredFaculty.length,
+                          itemBuilder: (context, index) {
+                            return _buildFacultyCard(filteredFaculty[index], provider);
                           },
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
             ),
-          ),
-
-          // --- 2. Faculty List ---
-          Expanded(
-            child: _filteredFaculty.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _filteredFaculty.length,
-                    itemBuilder: (context, index) {
-                      return _buildFacultyCard(_filteredFaculty[index]);
-                    },
-                  ),
-          ),
-        ],
-      ),
+          ],
+        );
+      }),
     );
   }
 
-  Widget _buildFacultyCard(FacultyMember faculty) {
+  Widget _buildFacultyCard(FacultyMember faculty, AdminFacultyProvider provider) {
     // Wrap with Dismissible for Swipe Actions
     return Dismissible(
       key: Key(faculty.id),
@@ -252,11 +213,7 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
         }
       },
       onDismissed: (direction) {
-        // Only reached for Delete action because Update returns false in confirmDismiss
-        setState(() {
-          _allFaculty.removeWhere((f) => f.id == faculty.id);
-          _filterList();
-        });
+        provider.deleteFaculty(faculty.id);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Faculty member removed")),
         );
@@ -281,9 +238,11 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
             CircleAvatar(
               radius: 30,
               backgroundColor: Colors.grey[200],
-              backgroundImage: AssetImage(faculty.image),
+              backgroundImage: faculty.pfpUrl != null && faculty.pfpUrl!.startsWith('http')
+                  ? NetworkImage(faculty.pfpUrl!) as ImageProvider
+                  : const AssetImage("assets/images/placeholder_profile.png"),
               onBackgroundImageError: (_, __) {},
-              child: const Icon(Icons.person, color: Colors.grey),
+              child: faculty.pfpUrl != null && faculty.pfpUrl!.startsWith('http') ? null : const Icon(Icons.person, color: Colors.grey),
             ),
             const SizedBox(width: 16),
 
@@ -329,7 +288,7 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
                   visualDensity: VisualDensity.compact,
                 ),
                 IconButton(
-                  onPressed: () => _confirmDelete(faculty),
+                  onPressed: () => _confirmDelete(faculty, provider),
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
                   tooltip: "Delete",
                   visualDensity: VisualDensity.compact,
@@ -362,7 +321,10 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
 
   void _showEditDialog({FacultyMember? faculty}) {
     final bool isEditing = faculty != null;
+    final originalId = isEditing ? faculty.id : "";
+
     final nameController = TextEditingController(text: isEditing ? faculty.name : "");
+    final idController = TextEditingController(text: isEditing ? faculty.id : "");
     final desigController = TextEditingController(text: isEditing ? faculty.designation : "");
     final emailController = TextEditingController(text: isEditing ? faculty.email : "");
     
@@ -406,6 +368,15 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
                     const SizedBox(height: 16),
                     
                     TextField(
+                      controller: idController,
+                      decoration: InputDecoration(
+                        labelText: "Faculty ID",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    
+                    TextField(
                       controller: desigController,
                       decoration: InputDecoration(
                         labelText: "Designation",
@@ -442,38 +413,42 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
                       width: double.infinity,
                       height: 50,
                       child: ElevatedButton(
-                        onPressed: () {
-                          setState(() {
-                            if (isEditing) {
-                              // Update Logic
-                              final index = _allFaculty.indexWhere((f) => f.id == faculty.id);
-                              if (index != -1) {
-                                _allFaculty[index] = FacultyMember(
-                                  id: faculty.id,
-                                  name: nameController.text,
-                                  designation: desigController.text,
-                                  dept: selectedDept,
-                                  email: emailController.text,
-                                  image: faculty.image,
-                                );
-                              }
-                            } else {
-                              // Add Logic (Mock ID generation)
-                              _allFaculty.add(FacultyMember(
-                                id: "FAC-${DateTime.now().millisecondsSinceEpoch}",
+                        onPressed: () async {
+                          final provider = Provider.of<AdminFacultyProvider>(context, listen: false);
+                          
+                          if (isEditing) {
+                            await provider.updateFaculty(
+                              FacultyMember(
+                                authId: faculty!.authId,
+                                id: idController.text,
                                 name: nameController.text,
                                 designation: desigController.text,
                                 dept: selectedDept,
                                 email: emailController.text,
-                                image: "assets/images/placeholder_profile.png",
-                              ));
-                            }
-                            _filterList(); // Refresh filtered view
-                          });
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(isEditing ? "Info Updated" : "Faculty Added")),
-                          );
+                                pfpUrl: faculty!.pfpUrl,
+                                idCardUrl: faculty.idCardUrl,
+                              ),
+                              originalId,
+                            );
+                          } else {
+                            await provider.addFaculty(
+                              FacultyMember(
+                                id: idController.text,
+                                name: nameController.text,
+                                designation: desigController.text,
+                                dept: selectedDept,
+                                email: emailController.text,
+                                idCardUrl: "assets/images/placeholder_profile.png",
+                              )
+                            );
+                          }
+                          
+                          if (mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(isEditing ? "Info Updated" : "Faculty Added")),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _adminColor,
@@ -494,21 +469,18 @@ class _FacultyDBPageState extends State<FacultyDBPage> {
     );
   }
 
-  void _confirmDelete(FacultyMember faculty) {
+  void _confirmDelete(FacultyMember faculty, AdminFacultyProvider provider) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text("Delete Faculty?"),
-        content: Text("Are you sure you want to remove ${faculty.name}?"),
+        content: Text("Are you sure you want to remove ${faculty.name}? This will delete their profile, ID card, and timetable."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
           TextButton(
             onPressed: () {
-              setState(() {
-                _allFaculty.removeWhere((f) => f.id == faculty.id);
-                _filterList();
-              });
               Navigator.pop(ctx);
+              provider.deleteFaculty(faculty.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text("Faculty member removed")),
               );
